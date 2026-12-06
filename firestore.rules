@@ -1,0 +1,672 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() >= 1 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'over2ssh@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidRegistration(data) {
+      return data.keys().hasAll([
+          'bibNumber',
+          'schoolName',
+          'studentName',
+          'studentClass',
+          'dateOfBirth',
+          'gender',
+          'group',
+          'events',
+          'submissionBatchId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bibNumber',
+          'schoolName',
+          'studentName',
+          'studentClass',
+          'dateOfBirth',
+          'gender',
+          'group',
+          'events',
+          'submissionBatchId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.bibNumber is int &&
+        data.bibNumber >= 101 &&
+        data.bibNumber <= 999999 &&
+        data.schoolName is string &&
+        data.schoolName.size() >= 2 &&
+        data.schoolName.size() <= 160 &&
+        data.studentName is string &&
+        data.studentName.size() >= 1 &&
+        data.studentName.size() <= 120 &&
+        data.studentClass is string &&
+        data.studentClass.size() >= 6 &&
+        data.studentClass.size() <= 12 &&
+        data.studentClass in ['Class PP', 'Class I', 'Class II', 'Class III', 'Class IV', 'Class V'] &&
+        data.dateOfBirth is string &&
+        data.dateOfBirth.size() == 10 &&
+        data.dateOfBirth.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.gender is string &&
+        data.gender.size() >= 4 &&
+        data.gender.size() <= 5 &&
+        data.gender in ['Boys', 'Girls'] &&
+        data.group is string &&
+        data.group.size() == 1 &&
+        data.group in ['A', 'B', 'C', 'D', 'E'] &&
+        (data.group != 'D' || data.gender == 'Boys') &&
+        (data.group != 'E' || data.gender == 'Girls') &&
+        (data.group != 'A' || data.dateOfBirth >= '2019-01-01') &&
+        (data.group != 'B' || (data.dateOfBirth >= '2017-01-01' && data.dateOfBirth < '2019-01-01')) &&
+        (data.group != 'C' || (data.dateOfBirth >= '2015-01-01' && data.dateOfBirth < '2017-01-01')) &&
+        data.events is list &&
+        data.events.size() >= 1 &&
+        data.events.size() <= 2 &&
+        data.events[0] is string &&
+        data.events[0].size() >= 1 &&
+        data.events[0].size() <= 32 &&
+        (data.events.size() == 1 || (
+          data.events[1] is string &&
+          data.events[1].size() >= 1 &&
+          data.events[1].size() <= 32 &&
+          data.events[0] != data.events[1]
+        )) &&
+        data.events.hasOnly([
+          'shuttle_race',
+          '50m_race',
+          '75m_race',
+          '100m_race',
+          '200m_race',
+          'long_jump',
+          'high_jump',
+          'yogasana',
+          'gymnastics',
+          'cricket_ball_throw'
+        ]) &&
+        ((!('yogasana' in data.events) && !('gymnastics' in data.events)) || data.events.size() == 1) &&
+        (data.group != 'A' || data.events.hasOnly(['shuttle_race', '75m_race', 'long_jump', 'yogasana'])) &&
+        (data.group != 'B' || data.events.hasOnly(['100m_race', '200m_race', 'long_jump', 'high_jump', 'yogasana', 'gymnastics'])) &&
+        (data.group != 'C' || data.events.hasOnly(['100m_race', '200m_race', 'long_jump', 'high_jump', 'yogasana', 'gymnastics'])) &&
+        ((data.group != 'D' && data.group != 'E') || data.events.hasOnly(['50m_race', 'cricket_ball_throw'])) &&
+        data.submissionBatchId is string &&
+        data.submissionBatchId.size() >= 4 &&
+        data.submissionBatchId.size() <= 80 &&
+        data.submissionBatchId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolSummary(data) {
+      return data.keys().hasAll([
+          'schoolName',
+          'totalStudents',
+          'boys',
+          'girls',
+          'groupA',
+          'groupB',
+          'groupC',
+          'groupD',
+          'groupE',
+          'totalEventEntries',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'schoolName',
+          'totalStudents',
+          'boys',
+          'girls',
+          'groupA',
+          'groupB',
+          'groupC',
+          'groupD',
+          'groupE',
+          'totalEventEntries',
+          'updatedAt'
+        ]) &&
+        data.schoolName is string &&
+        data.schoolName.size() >= 2 &&
+        data.schoolName.size() <= 160 &&
+        data.totalStudents is int &&
+        data.totalStudents >= 0 &&
+        data.totalStudents <= 50000 &&
+        data.boys is int &&
+        data.boys >= 0 &&
+        data.boys <= 50000 &&
+        data.girls is int &&
+        data.girls >= 0 &&
+        data.girls <= 50000 &&
+        data.boys + data.girls == data.totalStudents &&
+        data.groupA is int &&
+        data.groupA >= 0 &&
+        data.groupA <= 50000 &&
+        data.groupB is int &&
+        data.groupB >= 0 &&
+        data.groupB <= 50000 &&
+        data.groupC is int &&
+        data.groupC >= 0 &&
+        data.groupC <= 50000 &&
+        data.groupD is int &&
+        data.groupD >= 0 &&
+        data.groupD <= 50000 &&
+        data.groupE is int &&
+        data.groupE >= 0 &&
+        data.groupE <= 50000 &&
+        data.groupA + data.groupB + data.groupC + data.groupD + data.groupE == data.totalStudents &&
+        data.totalEventEntries is int &&
+        data.totalEventEntries >= data.totalStudents &&
+        data.totalEventEntries <= data.totalStudents * 2 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudentMergeIndex(data) {
+      return data.keys().hasAll([
+          'registrationId',
+          'schoolSummaryId',
+          'group',
+          'gender',
+          'events',
+          'bibNumber',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'registrationId',
+          'schoolSummaryId',
+          'group',
+          'gender',
+          'events',
+          'bibNumber',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.registrationId) &&
+        isValidId(data.schoolSummaryId) &&
+        data.group is string &&
+        data.group.size() == 1 &&
+        data.group in ['A', 'B', 'C', 'D', 'E'] &&
+        data.gender is string &&
+        data.gender.size() >= 4 &&
+        data.gender.size() <= 5 &&
+        data.gender in ['Boys', 'Girls'] &&
+        (data.group != 'D' || data.gender == 'Boys') &&
+        (data.group != 'E' || data.gender == 'Girls') &&
+        data.events is list &&
+        data.events.size() >= 1 &&
+        data.events.size() <= 2 &&
+        data.events[0] is string &&
+        data.events[0].size() >= 1 &&
+        data.events[0].size() <= 32 &&
+        (data.events.size() == 1 || (
+          data.events[1] is string &&
+          data.events[1].size() >= 1 &&
+          data.events[1].size() <= 32 &&
+          data.events[0] != data.events[1]
+        )) &&
+        data.events.hasOnly([
+          'shuttle_race',
+          '50m_race',
+          '75m_race',
+          '100m_race',
+          '200m_race',
+          'long_jump',
+          'high_jump',
+          'yogasana',
+          'gymnastics',
+          'cricket_ball_throw'
+        ]) &&
+        ((!('yogasana' in data.events) && !('gymnastics' in data.events)) || data.events.size() == 1) &&
+        (data.group != 'A' || data.events.hasOnly(['shuttle_race', '75m_race', 'long_jump', 'yogasana'])) &&
+        (data.group != 'B' || data.events.hasOnly(['100m_race', '200m_race', 'long_jump', 'high_jump', 'yogasana', 'gymnastics'])) &&
+        (data.group != 'C' || data.events.hasOnly(['100m_race', '200m_race', 'long_jump', 'high_jump', 'yogasana', 'gymnastics'])) &&
+        ((data.group != 'D' && data.group != 'E') || data.events.hasOnly(['50m_race', 'cricket_ball_throw'])) &&
+        data.bibNumber is int &&
+        data.bibNumber >= 101 &&
+        data.bibNumber <= 999999 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSchoolEventSlot(data) {
+      return data.keys().hasAll([
+          'registrationId',
+          'schoolSummaryId',
+          'group',
+          'gender',
+          'eventId',
+          'bibNumber',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'registrationId',
+          'schoolSummaryId',
+          'group',
+          'gender',
+          'eventId',
+          'bibNumber',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.registrationId) &&
+        isValidId(data.schoolSummaryId) &&
+        data.group is string &&
+        data.group.size() == 1 &&
+        data.group in ['A', 'B', 'C', 'D', 'E'] &&
+        data.gender is string &&
+        data.gender.size() >= 4 &&
+        data.gender.size() <= 5 &&
+        data.gender in ['Boys', 'Girls'] &&
+        (data.group != 'D' || data.gender == 'Boys') &&
+        (data.group != 'E' || data.gender == 'Girls') &&
+        data.eventId is string &&
+        data.eventId.size() >= 1 &&
+        data.eventId.size() <= 32 &&
+        data.eventId in [
+          'shuttle_race',
+          '50m_race',
+          '75m_race',
+          '100m_race',
+          '200m_race',
+          'long_jump',
+          'high_jump',
+          'yogasana',
+          'gymnastics',
+          'cricket_ball_throw'
+        ] &&
+        (data.group != 'A' || data.eventId in ['shuttle_race', '75m_race', 'long_jump', 'yogasana']) &&
+        (data.group != 'B' || data.eventId in ['100m_race', '200m_race', 'long_jump', 'high_jump', 'yogasana', 'gymnastics']) &&
+        (data.group != 'C' || data.eventId in ['100m_race', '200m_race', 'long_jump', 'high_jump', 'yogasana', 'gymnastics']) &&
+        ((data.group != 'D' && data.group != 'E') || data.eventId in ['50m_race', 'cricket_ball_throw']) &&
+        data.bibNumber is int &&
+        data.bibNumber >= 101 &&
+        data.bibNumber <= 999999 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBibCounter(data) {
+      return data.keys().hasAll(['nextBibNumber', 'updatedAt']) &&
+        data.keys().hasOnly(['nextBibNumber', 'updatedAt']) &&
+        data.nextBibNumber is int &&
+        data.nextBibNumber >= 101 &&
+        data.nextBibNumber <= 999999 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 160 &&
+        data.role is string &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidEventResult(data) {
+      return data.keys().hasAll([
+          'position',
+          'eventId',
+          'bibNumber',
+          'registrationId',
+          'studentName',
+          'schoolName',
+          'dateOfBirth',
+          'gender',
+          'group',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'position',
+          'eventId',
+          'bibNumber',
+          'registrationId',
+          'studentName',
+          'schoolName',
+          'studentClass',
+          'dateOfBirth',
+          'gender',
+          'group',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.position is string &&
+        data.position.size() >= 5 &&
+        data.position.size() <= 6 &&
+        data.position in ['First', 'Second'] &&
+        data.eventId is string &&
+        data.eventId.size() >= 1 &&
+        data.eventId.size() <= 32 &&
+        data.eventId in [
+          'shuttle_race',
+          '50m_race',
+          '75m_race',
+          '100m_race',
+          '200m_race',
+          'long_jump',
+          'high_jump',
+          'yogasana',
+          'gymnastics',
+          'cricket_ball_throw'
+        ] &&
+        data.bibNumber is int &&
+        data.bibNumber >= 101 &&
+        data.bibNumber <= 999999 &&
+        isValidId(data.registrationId) &&
+        data.studentName is string &&
+        data.studentName.size() >= 1 &&
+        data.studentName.size() <= 120 &&
+        data.schoolName is string &&
+        data.schoolName.size() >= 2 &&
+        data.schoolName.size() <= 160 &&
+        (!data.keys().hasAny(['studentClass']) || (
+          data.studentClass is string &&
+          data.studentClass.size() >= 6 &&
+          data.studentClass.size() <= 12 &&
+          data.studentClass in ['Class PP', 'Class I', 'Class II', 'Class III', 'Class IV', 'Class V']
+        )) &&
+        data.dateOfBirth is string &&
+        data.dateOfBirth.size() == 10 &&
+        data.dateOfBirth.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.gender is string &&
+        data.gender.size() >= 4 &&
+        data.gender.size() <= 5 &&
+        data.gender in ['Boys', 'Girls'] &&
+        data.group is string &&
+        data.group.size() == 1 &&
+        data.group in ['A', 'B', 'C', 'D', 'E'] &&
+        (data.group != 'D' || data.gender == 'Boys') &&
+        (data.group != 'E' || data.gender == 'Girls') &&
+        (data.group != 'A' || data.eventId in ['shuttle_race', '75m_race', 'long_jump', 'yogasana']) &&
+        (data.group != 'B' || data.eventId in ['100m_race', '200m_race', 'long_jump', 'high_jump', 'yogasana', 'gymnastics']) &&
+        (data.group != 'C' || data.eventId in ['100m_race', '200m_race', 'long_jump', 'high_jump', 'yogasana', 'gymnastics']) &&
+        ((data.group != 'D' && data.group != 'E') || data.eventId in ['50m_race', 'cricket_ball_throw']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWinnerDetail(data) {
+      return data.keys().hasAll([
+          'registrationId',
+          'eventResultId',
+          'bibNumber',
+          'schoolName',
+          'studentName',
+          'fatherName',
+          'penNumber',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'registrationId',
+          'eventResultId',
+          'bibNumber',
+          'schoolName',
+          'studentName',
+          'fatherName',
+          'penNumber',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.registrationId) &&
+        isValidId(data.eventResultId) &&
+        data.bibNumber is int &&
+        data.bibNumber >= 101 &&
+        data.bibNumber <= 999999 &&
+        data.schoolName is string &&
+        data.schoolName.size() >= 2 &&
+        data.schoolName.size() <= 160 &&
+        data.studentName is string &&
+        data.studentName.size() >= 1 &&
+        data.studentName.size() <= 120 &&
+        data.fatherName is string &&
+        data.fatherName.size() >= 2 &&
+        data.fatherName.size() <= 120 &&
+        data.fatherName.matches('^[^a-z]*$') &&
+        data.penNumber is string &&
+        data.penNumber.size() == 11 &&
+        data.penNumber.matches('^\\d{11}$') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /registrations/{registrationId} {
+      allow list: if isBootstrappedAdmin();
+      allow get: if isAdmin() && isValidId(registrationId);
+      allow create: if isAdmin() &&
+        isValidId(registrationId) &&
+        isValidRegistration(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/counters/bib) &&
+        incoming().bibNumber < getAfter(/databases/$(database)/documents/counters/bib).data.nextBibNumber &&
+        (!exists(/databases/$(database)/documents/counters/bib) ||
+          incoming().bibNumber >= get(/databases/$(database)/documents/counters/bib).data.nextBibNumber);
+      allow update: if isAdmin() &&
+        isValidId(registrationId) &&
+        isValidRegistration(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().submissionBatchId == existing().submissionBatchId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'bibNumber',
+          'schoolName',
+          'studentName',
+          'studentClass',
+          'dateOfBirth',
+          'gender',
+          'group',
+          'events',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(registrationId);
+    }
+
+    match /schoolSummaries/{schoolId} {
+      allow get: if isValidId(schoolId);
+      allow list: if resource.data.totalStudents >= 0;
+      allow create: if isAdmin() &&
+        isValidId(schoolId) &&
+        isValidSchoolSummary(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(schoolId) &&
+        isValidSchoolSummary(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'schoolName',
+          'totalStudents',
+          'boys',
+          'girls',
+          'groupA',
+          'groupB',
+          'groupC',
+          'groupD',
+          'groupE',
+          'totalEventEntries',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(schoolId);
+    }
+
+    match /studentMergeIndex/{studentKey} {
+      allow get: if isAdmin() && isValidId(studentKey);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin() &&
+        isValidId(studentKey) &&
+        isValidStudentMergeIndex(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(studentKey) &&
+        isValidStudentMergeIndex(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'registrationId',
+          'schoolSummaryId',
+          'group',
+          'gender',
+          'events',
+          'bibNumber',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(studentKey);
+    }
+
+    match /schoolEventSlots/{slotKey} {
+      allow get: if isAdmin() && isValidId(slotKey);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin() &&
+        isValidId(slotKey) &&
+        isValidSchoolEventSlot(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(slotKey) &&
+        isValidSchoolEventSlot(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'registrationId',
+          'schoolSummaryId',
+          'group',
+          'gender',
+          'eventId',
+          'bibNumber',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(slotKey);
+    }
+
+    match /counters/{counterId} {
+      allow get: if isAdmin() && counterId == 'bib';
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin() &&
+        counterId == 'bib' &&
+        isValidBibCounter(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        counterId == 'bib' &&
+        isValidBibCounter(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /admins/{adminUid} {
+      allow list: if isBootstrappedAdmin();
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow create: if isBootstrappedAdmin() &&
+        isValidId(adminUid) &&
+        isValidAdmin(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isBootstrappedAdmin() &&
+        isValidId(adminUid) &&
+        isValidAdmin(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
+      allow delete: if isBootstrappedAdmin() && isValidId(adminUid) && adminUid != request.auth.uid;
+    }
+
+    match /eventResults/{resultId} {
+      allow list: if resource.data.bibNumber >= 101;
+      allow get: if isValidId(resultId);
+      allow create: if isAdmin() &&
+        isValidId(resultId) &&
+        isValidEventResult(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/registrations/$(incoming().registrationId)) &&
+        get(/databases/$(database)/documents/registrations/$(incoming().registrationId)).data.bibNumber == incoming().bibNumber;
+      allow update: if isAdmin() &&
+        isValidId(resultId) &&
+        isValidEventResult(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'position',
+          'eventId',
+          'bibNumber',
+          'registrationId',
+          'studentName',
+          'schoolName',
+          'studentClass',
+          'dateOfBirth',
+          'gender',
+          'group',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(resultId);
+    }
+
+    match /winnerDetails/{winnerId} {
+      allow list: if resource.data.bibNumber >= 101;
+      allow get: if isValidId(winnerId);
+      allow create: if isValidId(winnerId) &&
+        isValidWinnerDetail(incoming()) &&
+        winnerId == incoming().registrationId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/eventResults/$(incoming().eventResultId)) &&
+        get(/databases/$(database)/documents/eventResults/$(incoming().eventResultId)).data.registrationId == incoming().registrationId &&
+        get(/databases/$(database)/documents/eventResults/$(incoming().eventResultId)).data.bibNumber == incoming().bibNumber &&
+        get(/databases/$(database)/documents/eventResults/$(incoming().eventResultId)).data.schoolName == incoming().schoolName &&
+        get(/databases/$(database)/documents/eventResults/$(incoming().eventResultId)).data.studentName == incoming().studentName;
+      allow update: if isAdmin() &&
+        isValidId(winnerId) &&
+        isValidWinnerDetail(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fatherName',
+          'penNumber',
+          'cwsnCertificateDataUrl',
+          'cwsnCertificateName',
+          'cwsnCertificateMimeType',
+          'cwsnCertificateSize',
+          'schoolName',
+          'studentName',
+          'bibNumber',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(winnerId);
+    }
+  }
+}

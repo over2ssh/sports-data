@@ -1,0 +1,519 @@
+{
+  "entities": {
+    "Registration": {
+      "title": "Student Registration",
+      "description": "A submitted student sports entry saved by a school to the shared registry with an allotted BIB number starting from 101.",
+      "type": "object",
+      "properties": {
+        "bibNumber": {
+          "type": "integer",
+          "description": "Unique sequential BIB number allotted at final submission, starting from 101."
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Name of the participating primary school."
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Full name of the student athlete."
+        },
+        "studentClass": {
+          "type": "string",
+          "enum": ["Class PP", "Class I", "Class II", "Class III", "Class IV", "Class V"],
+          "minLength": 6,
+          "maxLength": 12,
+          "description": "Class level (PP to V)."
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "Date of birth in YYYY-MM-DD format."
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["Boys", "Girls"],
+          "description": "Division gender category."
+        },
+        "group": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "E"],
+          "description": "Sports division group (A-E)."
+        },
+        "events": {
+          "type": "array",
+          "description": "Selected sports event IDs (1-2 items, subject to group and Yoga/Gymnastics single-event rules)."
+        },
+        "submissionBatchId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Batch identifier linking entries submitted together by a school."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the submission was recorded."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the record was last modified."
+        }
+      },
+      "required": [
+        "bibNumber",
+        "schoolName",
+        "studentName",
+        "studentClass",
+        "dateOfBirth",
+        "gender",
+        "group",
+        "events",
+        "submissionBatchId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BibCounter": {
+      "title": "BIB Counter",
+      "description": "Atomic sequence counter tracking the next available BIB number (starting at 101).",
+      "type": "object",
+      "properties": {
+        "nextBibNumber": {
+          "type": "integer",
+          "description": "Next unassigned BIB number (>= 102 after first batch allocation)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the counter was last incremented."
+        }
+      },
+      "required": ["nextBibNumber", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "Admin User",
+      "description": "Authorized administrator record for managing submitted registrations.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Verified administrator email."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Administrative role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "SchoolSummary": {
+      "title": "School Participation Summary",
+      "description": "Public non-PII aggregate participation counts per school across genders, divisions Group-A through Group-E, and total event entries.",
+      "type": "object",
+      "properties": {
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Name of the participating school."
+        },
+        "totalStudents": {
+          "type": "integer",
+          "description": "Total registered students from this school."
+        },
+        "boys": {
+          "type": "integer",
+          "description": "Total Boys registered from this school."
+        },
+        "girls": {
+          "type": "integer",
+          "description": "Total Girls registered from this school."
+        },
+        "groupA": {
+          "type": "integer",
+          "description": "Registered Group-A athletes from this school."
+        },
+        "groupB": {
+          "type": "integer",
+          "description": "Registered Group-B athletes from this school."
+        },
+        "groupC": {
+          "type": "integer",
+          "description": "Registered Group-C athletes from this school."
+        },
+        "groupD": {
+          "type": "integer",
+          "description": "Registered Group-D (CWSN Boys) athletes from this school."
+        },
+        "groupE": {
+          "type": "integer",
+          "description": "Registered Group-E (CWSN Girls) athletes from this school."
+        },
+        "totalEventEntries": {
+          "type": "integer",
+          "description": "Sum of individual event entries across all students from this school."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this school summary was last updated."
+        }
+      },
+      "required": [
+        "schoolName",
+        "totalStudents",
+        "boys",
+        "girls",
+        "groupA",
+        "groupB",
+        "groupC",
+        "groupD",
+        "groupE",
+        "totalEventEntries",
+        "updatedAt"
+      ]
+    },
+    "StudentMergeIndex": {
+      "title": "Student Merge Index",
+      "description": "Non-PII cryptographic SHA-256 index mapping normalized (school, studentName, class, dob) keys to existing registration metadata for duplicate detection and eligible event merging.",
+      "type": "object",
+      "properties": {
+        "registrationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID in /registrations."
+        },
+        "schoolSummaryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID in /schoolSummaries."
+        },
+        "group": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "E"],
+          "description": "Sports division group (A-E)."
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["Boys", "Girls"],
+          "description": "Division gender category."
+        },
+        "events": {
+          "type": "array",
+          "description": "Currently registered event IDs (1-2 items)."
+        },
+        "bibNumber": {
+          "type": "integer",
+          "description": "Allotted BIB number (>= 101)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when index entry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when index entry was last updated."
+        }
+      },
+      "required": [
+        "registrationId",
+        "schoolSummaryId",
+        "group",
+        "gender",
+        "events",
+        "bibNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SchoolEventSlot": {
+      "title": "School Event Slot",
+      "description": "Zero-PII SHA-256 slot lock enforcing at most one student per school for each (group, gender, eventId) combination.",
+      "type": "object",
+      "properties": {
+        "registrationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID in /registrations occupying this event slot."
+        },
+        "schoolSummaryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID in /schoolSummaries."
+        },
+        "group": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "E"],
+          "description": "Sports division group (A-E)."
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["Boys", "Girls"],
+          "description": "Division gender category."
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Sports event identifier."
+        },
+        "bibNumber": {
+          "type": "integer",
+          "description": "Allotted BIB number (>= 101)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when slot lock was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when slot lock was last updated."
+        }
+      },
+      "required": [
+        "registrationId",
+        "schoolSummaryId",
+        "group",
+        "gender",
+        "eventId",
+        "bibNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EventResult": {
+      "title": "Event Result",
+      "description": "Official First or Second placement recorded by Admin for a sports event, linked to a student registration by BIB number.",
+      "type": "object",
+      "properties": {
+        "position": {
+          "type": "string",
+          "enum": ["First", "Second"],
+          "description": "Awarded placement (First or Second)."
+        },
+        "eventId": {
+          "type": "string",
+          "enum": [
+            "shuttle_race",
+            "50m_race",
+            "75m_race",
+            "100m_race",
+            "200m_race",
+            "long_jump",
+            "high_jump",
+            "yogasana",
+            "gymnastics",
+            "cricket_ball_throw"
+          ],
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Sports event identifier."
+        },
+        "bibNumber": {
+          "type": "integer",
+          "description": "Participant's allotted BIB number (>= 101)."
+        },
+        "registrationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID in /registrations matching the BIB number."
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Participant's full name resolved from BIB number."
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "School name resolved from BIB number."
+        },
+        "studentClass": {
+          "type": "string",
+          "enum": ["Class PP", "Class I", "Class II", "Class III", "Class IV", "Class V"],
+          "minLength": 6,
+          "maxLength": 12,
+          "description": "Participant's class level (PP to V) resolved from BIB number."
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "Participant's date of birth in YYYY-MM-DD format resolved from BIB number."
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["Boys", "Girls"],
+          "description": "Division gender category resolved from BIB number."
+        },
+        "group": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "E"],
+          "description": "Sports division group (A-E) resolved from BIB number."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when result was recorded."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when result was last updated."
+        }
+      },
+      "required": [
+        "position",
+        "eventId",
+        "bibNumber",
+        "registrationId",
+        "studentName",
+        "schoolName",
+        "dateOfBirth",
+        "gender",
+        "group",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WinnerDetail": {
+      "title": "Winner Additional Detail",
+      "description": "Additional student details (Father's Name and UDISE+ PEN Number) submitted for verified competition winners.",
+      "type": "object",
+      "properties": {
+        "registrationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID in /registrations matching the winning student."
+        },
+        "eventResultId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID in /eventResults proving the student won an event."
+        },
+        "bibNumber": {
+          "type": "integer",
+          "description": "Winner's allotted BIB number (>= 101)."
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Winner's school name."
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Winner's full name."
+        },
+        "fatherName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "pattern": "^[^a-z]*$",
+          "description": "Father's full name in CAPITAL LETTERS for the winning student."
+        },
+        "penNumber": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^\\d{11}$",
+          "description": "11-digit numerical Permanent Education Number (PEN) as per UDISE+."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when detail was first saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when detail was last updated."
+        }
+      },
+      "required": [
+        "registrationId",
+        "eventResultId",
+        "bibNumber",
+        "schoolName",
+        "studentName",
+        "fatherName",
+        "penNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/registrations/{registrationId}": {
+      "schema": { "$ref": "#/entities/Registration" },
+      "description": "Shared collection storing all school student sports registrations with allotted BIB numbers (Admin-only reads)."
+    },
+    "/schoolSummaries/{schoolId}": {
+      "schema": { "$ref": "#/entities/SchoolSummary" },
+      "description": "Non-PII aggregate participation counts per school for Admin school participation summary view."
+    },
+    "/studentMergeIndex/{studentKey}": {
+      "schema": { "$ref": "#/entities/StudentMergeIndex" },
+      "description": "Zero-PII SHA-256 lookup index for duplicate detection and additive event merging."
+    },
+    "/schoolEventSlots/{slotKey}": {
+      "schema": { "$ref": "#/entities/SchoolEventSlot" },
+      "description": "Zero-PII SHA-256 slot lock enforcing max 1 student per school for each event, group, and category."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/BibCounter" },
+      "description": "Sequence counter document (counters/bib) used for atomic BIB number allocation."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized administrators permitted to read, update, and delete registrations."
+    },
+    "/eventResults/{resultId}": {
+      "schema": { "$ref": "#/entities/EventResult" },
+      "description": "Admin-managed First and Second position results per event, publicly readable for the winner details portal."
+    },
+    "/winnerDetails/{winnerId}": {
+      "schema": { "$ref": "#/entities/WinnerDetail" },
+      "description": "Publicly readable and initially submittable (Final Submit) Father's Name (uppercase) and 11-digit UDISE+ PEN Number keyed by winner registrationId, validated against /eventResults; editing and deleting are restricted to Admin."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "TrackMeet Registry",
+  "description": "School sports registration portal for managing student entries across schools, grades A-D, Boys and Girls divisions, and track and field events.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
